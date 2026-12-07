@@ -217,9 +217,10 @@
     }
     .card-img {
       width: 100%;
-      height: 200px;
-      background: var(--soft);
-      object-fit: cover;
+      height: 230px;
+      background: #fff5f8;
+      object-fit: contain;
+      padding: 6px;
       display: flex;
       align-items: center;
       justify-content: center;
@@ -434,7 +435,7 @@
   </div>
 </main>
 
-<!-- Customize & Add Modal -->
+<!-- Product Notes Modal -->
 <div class="modal-bg" id="productModal">
   <div class="modal">
     <div class="modal-head">
@@ -442,13 +443,9 @@
       <button type="button" class="close-btn" onclick="closeModal('productModal')">×</button>
     </div>
     <p id="pmDesc" style="font-size:13px;color:var(--muted);margin-bottom:12px;"></p>
-    <div class="field" id="pmCustomWrap" style="display:none;">
-      <label>اكتبي الاسم أو العبارة المطلوبة للطباعة:</label>
-      <input type="text" id="pmCustomText" placeholder="مثال: اسم لجين أو عبارة إهداء..." />
-    </div>
-    <div class="field" id="pmImageWrap" style="display:none;">
-      <label>أرفقي صورة للطباعة (اختياري):</label>
-      <input type="file" id="pmCustomFile" accept="image/*" />
+    <div class="field">
+      <label>ملاحظات على المنتج (اختياري):</label>
+      <textarea id="pmProductNote" rows="3" placeholder="اكتبي ملاحظاتك هنا (مثل: الاسم للطباعة، اللون المطلوب، أو أي تفاصيل إضافية)..."></textarea>
     </div>
     <button type="button" class="btn-save" id="confirmAddBtn">إضافة إلى السلة</button>
   </div>
@@ -465,6 +462,7 @@
     <div id="checkoutForm" style="margin-top:14px;border-top:2px solid var(--soft);padding-top:12px;">
       <div class="field"><label>الاسم الكامل *</label><input type="text" id="custName" placeholder="اسمك الكريم" /></div>
       <div class="field"><label>رقم الموبايل / واتساب *</label><input type="tel" id="custPhone" placeholder="09XXXXXXXX" /></div>
+      <div class="field"><label>يوم / تاريخ التسليم المطلوب *</label><input type="date" id="custDeliveryDate" /></div>
       <div class="field"><label>العنوان وملاحظات إضافية</label><textarea id="custNotes" rows="2" placeholder="المحافظة، الحي، أو أي تفاصيل إضافية..."></textarea></div>
       <button type="button" class="btn-save" id="submitOrderBtn">تأكيد وإرسال الطلب ✨</button>
     </div>
@@ -503,11 +501,8 @@
           <div class="field"><input type="number" id="newPPrice" placeholder="السعر" /></div>
           <div class="field"><textarea id="newPDesc" rows="2" placeholder="وصف مختصر للمنتج"></textarea></div>
           <div class="field"><label>صورة المنتج:</label><input type="file" id="newPFile" accept="image/*" /></div>
-          <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-bottom:6px;">
-            <input type="checkbox" id="newPCustom" style="width:auto;" /> السماح للزبون بكتابة اسم/عبارة
-          </label>
           <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;margin-bottom:10px;">
-            <input type="checkbox" id="newPAllowImg" style="width:auto;" /> السماح للزبون برفع صورة للطباعة
+            <input type="checkbox" id="newPCustom" style="width:auto;" /> السماح للزبون بإضافة ملاحظات على المنتج
           </label>
           <button type="button" class="btn-save" id="addProductBtn">حفظ ونشر المنتج</button>
         </div>
@@ -551,6 +546,9 @@
   let selectedCat = 'الكل';
   let activeProduct = null;
   let adminToken = localStorage.getItem('lujain_admin_token') || '';
+
+  const todayStr = new Date().toISOString().split('T')[0];
+  document.getElementById('custDeliveryDate').min = todayStr;
 
   function showToast(msg) {
     const t = document.getElementById('toast');
@@ -659,35 +657,21 @@
     }
     document.getElementById('pmTitle').textContent = activeProduct.name;
     document.getElementById('pmDesc').textContent = activeProduct.description || '';
-    document.getElementById('pmCustomText').value = '';
-    document.getElementById('pmCustomFile').value = '';
-    document.getElementById('pmCustomWrap').style.display = activeProduct.customizable ? 'block' : 'none';
-    document.getElementById('pmImageWrap').style.display = activeProduct.allow_image ? 'block' : 'none';
+    document.getElementById('pmProductNote').value = '';
     openModal('productModal');
   }
 
-  document.getElementById('confirmAddBtn').onclick = async function() {
-    const btn = this;
-    btn.disabled = true; btn.textContent = 'جاري الإضافة...';
-    try {
-      let imgUrl = '';
-      const file = document.getElementById('pmCustomFile').files[0];
-      if (file) imgUrl = await uploadImage(file, 'customer-orders', false);
-      cart.push({
-        id: activeProduct.id,
-        name: activeProduct.name,
-        price: Number(activeProduct.price),
-        note: document.getElementById('pmCustomText').value.trim(),
-        image: imgUrl
-      });
-      saveCart();
-      closeModal('productModal');
-      showToast('تمت الإضافة إلى السلة ✓');
-    } catch (e) {
-      alert(e.message);
-    } finally {
-      btn.disabled = false; btn.textContent = 'إضافة إلى السلة';
-    }
+  document.getElementById('confirmAddBtn').onclick = function() {
+    cart.push({
+      id: activeProduct.id,
+      name: activeProduct.name,
+      price: Number(activeProduct.price),
+      note: document.getElementById('pmProductNote').value.trim(),
+      image: ''
+    });
+    saveCart();
+    closeModal('productModal');
+    showToast('تمت الإضافة إلى السلة ✓');
   };
 
   function saveCart() {
@@ -709,7 +693,7 @@
       return `<div class="list-item">
         <div>
           <strong>${item.name}</strong>
-          ${item.note ? `<div style="font-size:12px;color:var(--primary-dark);">تخصيص: ${item.note}</div>` : ''}
+          ${item.note ? `<div style="font-size:12px;color:var(--primary-dark);">ملاحظات: ${item.note}</div>` : ''}
           ${item.image ? `<div style="font-size:12px;color:var(--success);">✓ مرفق صورة</div>` : ''}
           <div style="font-size:13px;">${item.price.toLocaleString()} ${settings.currency}</div>
         </div>
@@ -725,27 +709,58 @@
   document.getElementById('submitOrderBtn').onclick = async function() {
     const name = document.getElementById('custName').value.trim();
     const phone = document.getElementById('custPhone').value.trim();
+    const deliveryDate = document.getElementById('custDeliveryDate').value;
     const notes = document.getElementById('custNotes').value.trim();
     if (!name || !phone) return alert('يرجى إدخال الاسم ورقم الموبايل');
+    if (!deliveryDate) return alert('يرجى تحديد يوم / تاريخ التسليم المطلوب');
+
     const btn = this;
     btn.disabled = true; btn.textContent = 'جاري إرسال الطلب...';
     try {
       const total = cart.reduce((s, i) => s + i.price, 0);
       const orderNum = 'LJ-' + Math.floor(1000 + Math.random() * 9000);
+      const combinedNotes = `📅 يوم التسليم: ${deliveryDate}${notes ? ' | 📝 العنوان والملاحظات: ' + notes : ''}`;
+
       await sbFetch('/rest/v1/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Prefer': 'return=minimal' },
         body: JSON.stringify({
-          order_number: orderNum, customer_name: name, customer_phone: phone,
-          customer_notes: notes, items: cart, total, currency: settings.currency
+          order_number: orderNum,
+          customer_name: name,
+          customer_phone: phone,
+          customer_notes: combinedNotes,
+          items: cart,
+          total,
+          currency: settings.currency
         })
       });
+
       const wa = (settings.whatsapp || '').replace(/\D/g, '');
-      const summary = cart.map(i => `- ${i.name}${i.note ? ' (' + i.note + ')' : ''}`).join('%0A');
+      const itemLines = cart.map((i, idx) => {
+        let line = `${idx + 1}. *${i.name}* (${Number(i.price).toLocaleString()} ${settings.currency})`;
+        if (i.note) line += `\n   📝 ملاحظات: ${i.note}`;
+        if (i.image) line += `\n   🖼️ رابط الصورة: ${i.image}`;
+        return line;
+      }).join('\n');
+
+      const waMsg = [
+        `✨ *طلب جديد من متجر ${settings.store_name || 'Lujain Note Book'}* ✨`,
+        `🆔 *رقم الطلب:* ${orderNum}`,
+        `👤 *الاسم:* ${name}`,
+        `📱 *الموبايل:* ${phone}`,
+        `📅 *يوم التسليم المطلوب:* ${deliveryDate}`,
+        notes ? `📍 *العنوان والملاحظات:* ${notes}` : '',
+        `━━━━━━━━━━━━━━`,
+        `🛍️ *تفاصيل المنتجات:*`,
+        itemLines,
+        `━━━━━━━━━━━━━━`,
+        `💰 *المجموع الكلي:* ${total.toLocaleString()} ${settings.currency}`
+      ].filter(Boolean).join('\n');
+
       cart = []; saveCart(); closeModal('cartModal');
       showToast('تم إرسال طلبك بنجاح! رقم الطلب: ' + orderNum);
       if (wa) {
-        window.open(`https://wa.me/${wa}?text=مرحباً، أرسلت طلباً جديداً من المتجر رقم *${orderNum}*%0Aالاسم: ${encodeURIComponent(name)}%0Aالمنتجات:%0A${summary}`, '_blank');
+        window.open(`https://wa.me/${wa}?text=${encodeURIComponent(waMsg)}`, '_blank');
       }
     } catch (e) {
       alert('خطأ أثناء إرسال الطلب: ' + e.message);
@@ -809,7 +824,10 @@
 
     document.getElementById('adminProductsList').innerHTML = products.map(p => `
       <div class="list-item">
-        <div><strong>${p.name}</strong><div style="font-size:12px;color:var(--muted);">${p.category} • ${Number(p.price).toLocaleString()} ${settings.currency}</div></div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          ${p.image_url ? `<img src="${p.image_url}" style="width:44px;height:44px;object-fit:contain;background:#fff5f8;border:1.5px solid var(--ink);border-radius:8px;flex-shrink:0;">` : ''}
+          <div><strong>${p.name}</strong><div style="font-size:12px;color:var(--muted);">${p.category} • ${Number(p.price).toLocaleString()} ${settings.currency}</div></div>
+        </div>
         <button type="button" class="btn-del" onclick="deleteProduct('${p.id}')">حذف</button>
       </div>
     `).join('') || '<p style="color:var(--muted);text-align:center;">لا توجد منتجات</p>';
@@ -818,17 +836,38 @@
       const orders = await sbFetch('/rest/v1/orders?select=*&order=created_at.desc', {}, true) || [];
       document.getElementById('adminOrdersList').innerHTML = orders.map(o => `
         <div class="list-item" style="flex-direction:column;align-items:stretch;">
-          <div style="display:flex;justify-content:space-between;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
             <strong>${o.order_number} - ${o.customer_name}</strong>
-            <span style="color:var(--primary-dark);font-weight:700;">${Number(o.total).toLocaleString()} ${o.currency}</span>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <span style="color:var(--primary-dark);font-weight:700;">${Number(o.total).toLocaleString()} ${o.currency}</span>
+              <button type="button" class="btn-del" onclick="deleteOrder('${o.id}')">حذف</button>
+            </div>
           </div>
-          <div style="font-size:13px;">موبايل: ${o.customer_phone} ${o.customer_notes ? ' | ملاحظات: ' + o.customer_notes : ''}</div>
-          <div style="font-size:12px;background:var(--bg);padding:8px;border-radius:8px;">
-            ${(o.items || []).map(i => `• ${i.name}${i.note ? ' [' + i.note + ']' : ''}${i.image ? ` (<a href="${i.image}" target="_blank">عرض الصورة</a>)` : ''}`).join('<br>')}
+          <div style="font-size:13px;">📱 موبايل: ${o.customer_phone}</div>
+          ${o.customer_notes ? `<div style="font-size:12px;color:var(--primary-dark);font-weight:600;">${o.customer_notes}</div>` : ''}
+          <div style="font-size:12px;background:var(--bg);padding:8px;border-radius:8px;margin-top:4px;">
+            ${(o.items || []).map(i => `• ${i.name}${i.note ? ' [ملاحظات: ' + i.note + ']' : ''}${i.image ? ` (<a href="${i.image}" target="_blank" style="color:var(--success);font-weight:700;">🖼️ فتح الصورة</a>)` : ''}`).join('<br>')}
           </div>
         </div>
       `).join('') || '<p style="color:var(--muted);text-align:center;">لا توجد طلبات واردة بعد</p>';
     } catch (e) {}
+  }
+
+  async function deleteOrder(id) {
+    if (!confirm('حذف هذا الطلب نهائياً؟')) return;
+    try {
+      const deleted = await sbFetch(`/rest/v1/orders?id=eq.${id}`, {
+        method: 'DELETE',
+        headers: { 'Prefer': 'return=representation' }
+      }, true);
+      if (!deleted || !deleted.length) {
+        return alert('يرجى تفعيل صلاحية حذف الطلبات في Supabase SQL Editor أولاً');
+      }
+      await loadAdminData();
+      showToast('تم حذف الطلب ✓');
+    } catch (e) {
+      alert('خطأ أثناء الحذف: ' + e.message);
+    }
   }
 
   document.getElementById('addProductBtn').onclick = async function() {
@@ -837,7 +876,7 @@
     const price = Number(document.getElementById('newPPrice').value) || 0;
     const description = document.getElementById('newPDesc').value.trim();
     const customizable = document.getElementById('newPCustom').checked;
-    const allow_image = document.getElementById('newPAllowImg').checked;
+    const allow_image = false;
     const file = document.getElementById('newPFile').files[0];
     if (!name) return alert('يرجى كتابة اسم المنتج');
     const btn = this; btn.disabled = true; btn.textContent = 'جاري الحفظ...';
@@ -853,6 +892,7 @@
       document.getElementById('newPPrice').value = '';
       document.getElementById('newPDesc').value = '';
       document.getElementById('newPFile').value = '';
+      document.getElementById('newPCustom').checked = false;
       await loadStore();
       loadAdminData();
       showToast('تم إضافة المنتج بنجاح ✓');
